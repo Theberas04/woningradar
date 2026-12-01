@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WoningRadar · Werdens Media</title>
+<meta name="theme-color" content="#2ea3f2">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<style>
+:root{
+  --bg:#f4f7fb; --kaart:#fff; --lijn:#e3eaf4; --tekst:#0f172a; --zacht:#5b6b80;
+  --accent:#2ea3f2; --accent-d:#1e73be; --goed:#1e8e5a; --let:#d9822b; --rood:#d64545;
+  --merk:linear-gradient(90deg,#5ff0e8 0%,#2ea3f2 55%,#1e73be 100%);
+  --r:12px; --schaduw:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--tekst);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent-d)}
+header{background:var(--kaart);border-bottom:1px solid var(--lijn);padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header img{height:34px;width:auto;display:block}
+.merk{font-weight:800;letter-spacing:.2px;font-size:18px;line-height:1.1}
+.tagline{font-size:10.5px;letter-spacing:1.4px;color:var(--zacht);text-transform:uppercase}
+.kop-rechts{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pil{background:var(--bg);border:1px solid var(--lijn);border-radius:999px;padding:4px 11px;font-size:12px;color:var(--zacht);white-space:nowrap}
+.pil.goed{color:var(--goed);border-color:#c9e7d7;background:#f2fbf6}
+.pil.bezig{color:var(--let);border-color:#f2ddc2;background:#fff8ef}
+nav.tabs{display:flex;gap:4px;background:var(--kaart);border-bottom:1px solid var(--lijn);padding:0 10px;overflow-x:auto;position:sticky;top:0;z-index:30}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:11px 13px;font:inherit;font-weight:600;color:var(--zacht);cursor:pointer;white-space:nowrap}
+nav.tabs button.aan{color:var(--accent-d);border-bottom-color:var(--accent)}
+main{padding:14px;max-width:1200px;margin:0 auto}
+.kaart-blok{background:var(--kaart);border:1px solid var(--lijn);border-radius:var(--r);box-shadow:var(--schaduw);padding:14px;margin-bottom:14px}
+.kaart-blok h2{margin:0 0 10px;font-size:15px}
+.rij{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.veld{display:flex;flex-direction:column;gap:4px}
+.veld label{font-size:11.5px;color:var(--zacht);font-weight:600}
+input[type=number],input[type=text],input[type=password],input[type=email],select,input[type=search]{
+  font:inherit;padding:7px 9px;border:1px solid var(--lijn);border-radius:9px;background:#fff;color:var(--tekst);min-width:0;width:100%}
+input[type=number]{width:104px}
+input[type=range]{width:150px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}
+button.knop{font:inherit;font-weight:600;background:var(--accent-d);color:#fff;border:0;border-radius:9px;padding:9px 15px;cursor:pointer}
+button.knop:hover{background:#1a63a6}
+button.knop.licht{background:#fff;color:var(--accent-d);border:1px solid var(--lijn)}
+button.knop.licht:hover{background:#f7fbff}
+button.knop.gevaar{background:var(--rood)}
+button.knop:disabled{opacity:.5;cursor:not-allowed}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{background:#eef6fe;border:1px solid #d3e8fb;color:var(--accent-d);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
+.chip.aan{background:var(--accent-d);color:#fff;border-color:var(--accent-d)}
+.rooster{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:12px}
+.woning{background:var(--kaart);border:1px solid var(--lijn);border-radius:var(--r);box-shadow:var(--schaduw);overflow:hidden;display:flex;flex-direction:column}
+.woning .foto{position:relative;background:#eef2f7;aspect-ratio:16/10;overflow:hidden}
+.woning .foto img{width:100%;height:100%;object-fit:cover;display:block}
+.woning .foto .geen{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100%;
+  background:linear-gradient(135deg,#eef6fe 0%,#e3edf8 55%,#dbe8f6 100%);color:#7d93ab;font-size:12px}
+.woning .foto .geen b{font-size:26px;font-weight:800;color:#b7c9dc;letter-spacing:1px}
+.woning .foto .geen span{color:#93a7bc}
+.badges{position:absolute;top:8px;left:8px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 60px)}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:rgba(15,23,42,.78);color:#fff}
+.badge.nieuw{background:var(--goed)}
+.badge.park{background:var(--let)}
+.badge.weg{background:var(--rood)}
+.ster{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.92);border:0;border-radius:50%;width:32px;height:32px;font-size:17px;line-height:1;cursor:pointer;color:#b6c4d2}
+.ster.aan{color:#e8b021}
+.woning .lijf{padding:11px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.adres{font-weight:700;font-size:14.5px}
+.plaats{color:var(--zacht);font-size:12.5px}
+.prijs{font-size:19px;font-weight:800;color:var(--accent-d)}
+.meta{display:flex;gap:9px;flex-wrap:wrap;font-size:12.5px;color:var(--zacht)}
+.woning .voet{margin-top:auto;display:flex;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--lijn)}
+.woning .voet a{font-size:12.5px;font-weight:600;text-decoration:none}
+.telling{font-size:13px;color:var(--zacht);margin-bottom:10px}
+.telling b{color:var(--tekst)}
+#kaart{height:min(70vh,620px);border-radius:var(--r);overflow:hidden;border:1px solid var(--lijn)}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--zacht);margin-top:9px}
+.legenda i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+table.runs{width:100%;border-collapse:collapse;font-size:12.5px}
+table.runs th,table.runs td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--lijn)}
+table.runs th{color:var(--zacht);font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;padding:18px;z-index:60;overflow:auto}
+.modal.aan{display:flex}
+.modal .doos{background:#fff;border-radius:14px;max-width:760px;width:100%;overflow:hidden}
+.modal .doos .boven{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--lijn)}
+.modal .doos .binnen{padding:16px;display:flex;flex-direction:column;gap:12px}
+.modal img.groot{width:100%;max-height:340px;object-fit:cover;background:#eef2f7}
+.raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.raster div{background:var(--bg);border-radius:9px;padding:9px 11px}
+.raster span{display:block;font-size:11px;color:var(--zacht)}
+.raster b{font-size:15px}
+textarea{font:inherit;padding:9px;border:1px solid var(--lijn);border-radius:9px;width:100%;min-height:70px}
+.melding{background:#fff8ef;border:1px solid #f2ddc2;color:#8a5a1d;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.melding.goed{background:#f2fbf6;border-color:#c9e7d7;color:#1a6b46}
+.melding.fout{background:#fdf1f1;border-color:#f3cfcf;color:#963a3a}
+.hulp{font-size:12.5px;color:var(--zacht)}
+.verborgen{display:none !important}
+#beheer-poort .rij{gap:10px}
+@media (max-width:600px){
+  main{padding:10px}
+  .veld, .veld input[type=number]{width:100%}
+  input[type=number]{width:100%}
+  .rij>.veld{flex:1 1 44%}
+  header img{height:28px}
+  .merk{font-size:16px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <img src="/assets/werdens-media-logo.png" alt="Werdens Media">
+  <div>
+    <div class="merk">WoningRadar</div>
+    <div class="tagline">Werdens Media · Woningradar</div>
+  </div>
+  <div class="kop-rechts">
+    <span class="pil" id="pil-postcodes">–</span>
+    <span class="pil" id="pil-status">–</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="woningen" class="aan">Woningen</button>
+  <button data-tab="kaart">Kaart</button>
+  <button data-tab="favorieten">Favorieten</button>
+  <button data-tab="beheer">Beheer</button>
+</nav>
+
+<main>
+  <div id="melding"></div>
+
+  <!-- ============ WONINGEN ============ -->
+  <section id="paneel-woningen">
+    <div class="kaart-blok">
+      <h2>Zoekopdracht</h2>
+      <div class="rij">
+        <div class="veld" style="flex:1 1 220px">
+          <label for="f_q">Zoeken op straat, plaats of makelaar</label>
+          <input type="search" id="f_q" data-filter="q" placeholder="bijv. Zeist of Julianalaan">
+        </div>
+        <div class="veld">
+          <label for="f_rijtijd_max">Max. rijtijd vanaf het Mediapark</label>
+          <div class="rij" style="gap:8px">
+            <input type="range" id="f_rijtijd_max" data-filter="rijtijd_max" min="5" max="90" step="5">
+            <b id="rijtijd-label" style="min-width:56px">45 min</b>
+          </div>
+        </div>
+        <div class="veld">
+          <label for="f_sortering">Sorteren</label>
+          <select id="f_sortering" data-filter="sortering">
+            <option value="prijs">vraagprijs, laag → hoog</option>
+            <option value="prijs_hoog">vraagprijs, hoog → laag</option>
+            <option value="prijs_per_m2">prijs per m², laag → hoog</option>
+            <option value="m2">woonoppervlak, groot → klein</option>
+            <option value="m2_klein">woonoppervlak, klein → groot</option>
+            <option value="rijtijd">rijtijd, kort → lang</option>
+            <option value="nieuwste">nieuw in het aanbod</option>
+            <option value="bouwjaar">bouwjaar, nieuw → oud</option>
+          </select>
+        </div>
+        <button class="knop licht" id="knop-meer-filters">Meer filters</button>
+      </div>
+
+      <div id="meer-filters" class="verborgen" style="margin-top:12px">
+        <div class="rij">
+          <div class="veld"><label>Prijs vanaf (€)</label><input type="number" data-filter="prijs_min" min="0" step="5000" placeholder="50.000"></div>
+          <div class="veld"><label>Prijs tot (€)</label><input type="number" data-filter="prijs_max" min="0" step="5000" placeholder="300000"></div>
+          <div class="veld"><label>Woonoppervlak vanaf (m²)</label><input type="number" data-filter="m2_min" min="0" step="5" placeholder="0"></div>
+          <div class="veld"><label>Woonoppervlak tot (m²)</label><input type="number" data-filter="m2_max" min="0" step="5" placeholder="–"></div>
+          <div class="veld"><label>Perceel vanaf (m²)</label><input type="number" data-filter="perceel_min" min="0" step="25" placeholder="0"></div>
+          <div class="veld"><label>Minimaal kamers</label><input type="number" data-filter="kamers_min" min="0" max="20" placeholder="0"></div>
+          <div class="veld"><label>Bouwjaar vanaf</label><input type="number" data-filter="bouwjaar_min" min="1200" max="2100" step="1" placeholder="1900"></div>
+          <div class="veld"><label>Nieuw in aanbod (dagen)</label><input type="number" data-filter="alleen_nieuw_dagen" min="0" max="365" placeholder="0"></div>
+          <div class="veld"><label>Richting vanaf het Mediapark</label>
+            <select data-filter="richting">
+              <option value="zuid">zuid (Limburg-kant)</option>
+              <option value="noord">noord (Groningen-kant)</option>
+              <option value="alles">beide kanten</option>
+            </select>
+          </div>
+          <div class="veld"><label>Aantal tonen</label>
+            <select data-filter="limiet">
+              <option value="30">30</option><option value="60">60</option>
+              <option value="120">120</option><option value="300">300</option>
+            </select>
+          </div>
+        </div>
+        <div class="rij" style="margin-top:12px">
+          <div class="veld" style="flex:1 1 200px"><label>Alleen in deze plaatsen (komma's)</label><input type="text" data-filter="plaatsen_wel" placeholder="bijv. Zeist, Doorn"></div>
+          <div class="veld" style="flex:1 1 200px"><label>Juist niet in deze plaatsen</label><input type="text" data-filter="plaatsen_niet" placeholder="bijv. Utrecht"></div>
+          <div class="veld" style="flex:1 1 200px"><label>Alleen postcodegebieden</label><input type="text" data-filter="pc4_wel" placeholder="bijv. 3701, 3941"></div>
+          <div class="veld" style="flex:1 1 200px"><label>Postcodegebieden overslaan</label><input type="text" data-filter="pc4_niet" placeholder="bijv. 1213"></div>
+        </div>
+        <div class="rij" style="margin-top:12px">
+          <div class="veld"><label>Energielabel</label>
+            <div class="rij" style="gap:10px" id="vak-energie"></div>
+          </div>
+          <div class="veld"><label>Soort woning</label>
+            <div class="rij" style="gap:10px" id="vak-type"></div>
+          </div>
+        </div>
+        <div class="rij" style="margin-top:12px">
+          <label class="hulp"><input type="checkbox" data-filter="alleen_met_foto"> alleen woningen met een werkende foto</label>
+          <label class="hulp"><input type="checkbox" data-filter="toon_park"> ook parken en niet-woonbaar aanbod tonen</label>
+          <label class="hulp"><input type="checkbox" data-filter="toon_weg"> ook verkochte/verdwenen woningen</label>
+        </div>
+        <div class="rij" style="margin-top:12px">
+          <button class="knop" id="knop-toepassen">Filters toepassen</button>
+          <button class="knop licht" id="knop-wissen">Alles wissen</button>
+        </div>
+      </div>
+
+      <div class="chips" id="chips-presets"></div>
+      <div class="rij" style="margin-top:10px">
+        <div class="veld" style="flex:1 1 220px"><label>Deze zoekopdracht bewaren als</label><input type="text" id="preset-naam" placeholder="bijv. Rijtijd 45, tot 3 ton, vanaf 50 m²"></div>
+        <label class="hulp"><input type="checkbox" id="preset-melding" checked> mij melden bij nieuwe woningen</label>
+        <button class="knop licht" id="knop-preset-opslaan">Bewaren</button>
+      </div>
+    </div>
+
+    <div class="telling" id="telling">Laden…</div>
+    <div class="rooster" id="rooster"></div>
+    <div class="rij" style="justify-content:center;margin:16px 0">
+      <button class="knop licht verborgen" id="knop-meer">Meer woningen laden</button>
+      <button class="knop licht" id="knop-csv">Download als spreadsheet (CSV)</button>
+    </div>
+  </section>
+
+  <!-- ============ KAART ============ -->
+  <section id="paneel-kaart" class="verborgen">
+    <div class="kaart-blok">
+      <h2>Kaart van het zoekgebied</h2>
+      <div id="kaart"></div>
+      <div class="legenda">
+        <span><i style="background:#1e8e5a"></i>woning in de lijst</span>
+        <span><i style="background:#d9822b"></i>vakantiepark</span>
+        <span><i style="background:#1e73be"></i>Mediapark Hilversum</span>
+        <span>De stippellijn is 45 minuten rijden in alle richtingen; het gekleurde vlak is het zoekgebied binnen de filters.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAVORIETEN ============ -->
+  <section id="paneel-favorieten" class="verborgen">
+    <div class="kaart-blok">
+      <h2>Mijn favorieten</h2>
+      <div class="hulp" style="margin-bottom:10px">Klik op het sterretje bij een woning om hem hier te bewaren, en schrijf eronder op wat je ervan vond.</div>
+      <div id="favorieten-lijst"></div>
+    </div>
+  </section>
+
+  <!-- ============ BEHEER ============ -->
+  <section id="paneel-beheer" class="verborgen">
+    <div class="kaart-blok" id="beheer-poort">
+      <h2>Beheerder</h2>
+      <div id="beheer-uitleg" class="hulp"></div>
+      <div class="rij" style="margin-top:10px" id="beheer-inlog">
+        <div class="veld"><label id="label-wachtwoord">Wachtwoord</label><input type="password" id="beheer-wachtwoord" autocomplete="current-password"></div>
+        <div class="veld verborgen" id="vak-oud"><label>Huidig wachtwoord</label><input type="password" id="beheer-oud" autocomplete="current-password"></div>
+        <button class="knop" id="knop-beheer">Inloggen</button>
+      </div>
+      <div class="rij verborgen" id="beheer-uit" style="margin-top:10px">
+        <button class="knop licht" id="knop-uitloggen">Uitloggen</button>
+        <button class="knop licht" id="knop-wachtwoord-wijzigen">Wachtwoord wijzigen</button>
+      </div>
+    </div>
+
+    <div id="beheer-delen" class="verborgen">
+      <div class="kaart-blok">
+        <h2>Verversen</h2>
+        <div id="status-tekst" class="hulp"></div>
+        <div class="rij" style="margin-top:10px">
+          <button class="knop" id="knop-verversen">Nu verversen</button>
+          <button class="knop licht" id="knop-status">Status vernieuwen</button>
+        </div>
+        <div style="margin-top:12px">
+          <table class="runs" id="tabel-runs"></table>
+        </div>
+      </div>
+
+      <div class="kaart-blok">
+        <h2>Wat de radar ophaalt</h2>
+        <div class="rij">
+          <div class="veld"><label>Rijtijd van het zoekgebied (minuten)</label>
+            <select data-inst="harvest_radius">
+              <option value="30">30</option><option value="45">45</option>
+              <option value="60">60</option><option value="75">75</option><option value="90">90</option>
+            </select>
+          </div>
+          <div class="veld"><label>Welke kant</label>
+            <select data-inst="harvest_richting">
+              <option value="zuid">zuid (Limburg-kant)</option>
+              <option value="alles">beide kanten</option>
+              <option value="noord">noord</option>
+            </select>
+          </div>
+          <div class="veld"><label>Verversen elke (uur)</label><input type="number" data-inst="interval_uur" min="1" max="72" step="1"></div>
+          <div class="veld"><label>Gelijktijdige verzoeken</label><input type="number" data-inst="gelijktijdig" min="1" max="6" step="1"></div>
+          <div class="veld"><label>Max. parkcontroles per ronde</label><input type="number" data-inst="max_park_checks" min="0" max="600" step="10"></div>
+          <div class="veld"><label>Max. fotocontroles per ronde</label><input type="number" data-inst="max_foto_checks" min="0" max="2000" step="50"></div>
+          <div class="veld"><label>Max. rijtijdverzoeken per ronde</label><input type="number" data-inst="max_osrm_verzoeken" min="0" max="30" step="1"></div>
+        </div>
+        <div class="hulp" style="margin-top:8px">Het zoekgebied wordt bepaald door de rijtijd vanaf het Mediapark in Hilversum; de postcodetabel die bij de app zit bepaalt welke postcodes worden opgehaald. Groter instellen betekent meer postcodes per ronde.</div>
+      </div>
+
+      <div class="kaart-blok">
+        <h2>Meldingen</h2>
+        <div class="rij">
+          <label class="hulp"><input type="checkbox" data-inst="notificatie_aan"> meldingen aan</label>
+          <div class="veld" style="flex:1 1 260px"><label>Slack-webhook</label><input type="text" data-inst="slack_webhook" placeholder="https://hooks.slack.com/services/…"></div>
+        </div>
+        <div class="rij" style="margin-top:10px">
+          <div class="veld"><label>SMTP-server</label><input type="text" data-inst="smtp_host" placeholder="smtp.gmail.com"></div>
+          <div class="veld"><label>Poort</label><input type="number" data-inst="smtp_poort" min="1" max="65535"></div>
+          <div class="veld"><label>Gebruikersnaam</label><input type="text" data-inst="smtp_gebruiker"></div>
+          <div class="veld"><label>Wachtwoord (leeg = niet wijzigen)</label><input type="password" data-inst="smtp_wachtwoord" autocomplete="new-password"></div>
+          <div class="veld"><label>Mail naar</label><input type="email" data-inst="mail_naar"></div>
+        </div>
+        <div class="hulp" style="margin-top:8px">Meldingen gaan alleen over zoekopdrachten die je hierboven met "mij melden" hebt bewaard.</div>
+      </div>
+
+      <div class="kaart-blok">
+        <h2>Back-up</h2>
+        <div class="rij">
+          <label class="hulp"><input type="checkbox" data-inst="backup_aan"> dagelijkse back-up</label>
+          <div class="veld" style="flex:1 1 260px"><label>Map</label><input type="text" data-inst="backup_map" placeholder="/backup"></div>
+          <button class="knop licht" id="knop-backup">Nu een back-up maken</button>
+        </div>
+        <div class="hulp" style="margin-top:8px" id="backup-lijst"></div>
+      </div>
+
+      <div class="kaart-blok">
+        <h2>Instellingen opslaan</h2>
+        <button class="knop" id="knop-instellingen">Opslaan</button>
+        <span class="hulp" style="margin-left:10px" id="instellingen-status"></span>
+      </div>
+
+      <div class="kaart-blok">
+        <h2>Bijwerken en versie</h2>
+        <div class="hulp" id="versie-tekst"></div>
+        <div class="hulp" style="margin-top:8px">Bijwerken gebeurt op de Proxmox-host, niet vanuit de app. Draai daar:</div>
+        <pre style="background:var(--bg);border:1px solid var(--lijn);border-radius:9px;padding:10px;overflow:auto;font-size:12px">bash &lt;(curl -fsSL https://raw.githubusercontent.com/Theberas04/woningradar/main/deploy/proxmox/update-from-github.sh) &lt;CTID&gt;</pre>
+      </div>
+
+      <div class="kaart-blok">
+        <h2>Handleiding</h2>
+        <div id="handleiding" class="hulp"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="modal"><div class="doos">
+  <div class="boven"><b id="modal-titel">Woning</b><button class="knop licht" id="modal-sluit">Sluiten</button></div>
+  <div class="binnen" id="modal-inhoud"></div>
+</div></div>
+
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  var STANDAARD = {
+    prijs_min:50000, prijs_max:300000, m2_min:null, m2_max:null, perceel_min:null, kamers_min:null,
+    bouwjaar_min:null, energie:[], type:[], rijtijd_max:45, plaatsen_wel:[], plaatsen_niet:[],
+    pc4_wel:[], pc4_niet:[], richting:'zuid', toon_park:false, toon_weg:false, alleen_met_foto:false,
+    alleen_met_foto:false, alleen_nieuw_dagen:0, q:'', sortering:'prijs', limiet:60, offset:0
+  };
+  var ENERGIELABELS = ['APLUS','A','B','C','D','E','F','G'];
+  var TYPES = ['appartement','woonhuis','studio','kamer','bouwgrond','overig'];
+
+  var S = { filter: Object.assign({}, STANDAARD), rijen: [], totaal: 0, fav: {}, beheer: {}, presets: [], tab: 'woningen' };
+  var kaart = null, puntenLaag = null, gebiedLaag = null;
+
+  function $(id){ return document.getElementById(id); }
+  function maak(naam, attr, tekst){ var e = document.createElement(naam); if(attr) for(var k in attr) e.setAttribute(k, attr[k]); if(tekst !== undefined) e.textContent = tekst; return e; }
+  function euro(n){ return n === null || n === undefined ? '–' : '€ ' + Number(n).toLocaleString('nl-NL'); }
+
+  function meld(tekst, soort){
+    var m = $('melding');
+    m.innerHTML = '';
+    if (!tekst) return;
+    var d = maak('div', { class: 'melding ' + (soort || '') }, tekst);
+    m.appendChild(d);
+    if (soort === 'goed') setTimeout(function(){ m.innerHTML = ''; }, 6000);
+  }
+
+  function haal(pad, opties){
+    return fetch(pad, opties).then(function(r){
+      return r.text().then(function(t){
+        var d = {};
+        try { d = t ? JSON.parse(t) : {}; } catch(e){ d = { fout: 'Onleesbaar antwoord van de server.' }; }
+        if (!r.ok) throw new Error(d.fout || ('Fout ' + r.status));
+        return d;
+      });
+    });
+  }
+  function post(pad, lichaam){
+    return haal(pad, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(lichaam || {}) });
+  }
+
+  // ---------- filters in de vorm ----------
+  function bouwFilterVakken(){
+    var ve = $('vak-energie'), vt = $('vak-type');
+    ENERGIELABELS.forEach(function(l){
+      var lab = maak('label', { class:'hulp' });
+      var cb = maak('input', { type:'checkbox', value:l });
+      cb.setAttribute('data-filter','energie'); cb.setAttribute('data-veel','1');
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + (l === 'APLUS' ? 'A+' : l)));
+      ve.appendChild(lab);
+    });
+    TYPES.forEach(function(t){
+      var lab = maak('label', { class:'hulp' });
+      var cb = maak('input', { type:'checkbox', value:t });
+      cb.setAttribute('data-filter','type'); cb.setAttribute('data-veel','1');
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + t));
+      vt.appendChild(lab);
+    });
+  }
+
+  function leesVorm(){
+    var f = Object.assign({}, S.filter);
+    var velden = document.querySelectorAll('[data-filter]');
+    Array.prototype.forEach.call(velden, function(inp){
+      var naam = inp.getAttribute('data-filter');
+      if (inp.type === 'checkbox'){
+        if (inp.getAttribute('data-veel')){
+          var set = {};
+          (f[naam] || []).forEach(function(v){ set[v] = 1; });
+          if (inp.checked) set[inp.value] = 1; else delete set[inp.value];
+          f[naam] = Object.keys(set);
+        } else f[naam] = inp.checked;
+      } else if (inp.type === 'number' || inp.type === 'range'){
+        f[naam] = inp.value === '' ? null : Number(inp.value);
+      } else if (inp.tagName === 'SELECT'){
+        var n = Number(inp.value);
+        f[naam] = isNaN(n) ? inp.value : n;
+      } else {
+        f[naam] = inp.value;
+      }
+    });
+    f.limiet = Number(f.limiet) || 60;
+    f.offset = 0;
+    return f;
+  }
+
+  function vulVorm(){
+    var f = S.filter;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-filter]'), function(inp){
+      var naam = inp.getAttribute('data-filter');
+      var w = f[naam];
+      if (inp.type === 'checkbox'){
+        if (inp.getAttribute('data-veel')) inp.checked = (w || []).indexOf(inp.value) >= 0;
+        else inp.checked = Boolean(w);
+      } else if (inp.type === 'number' || inp.type === 'range'){
+        inp.value = (w === null || w === undefined) ? '' : w;
+      } else if (inp.tagName === 'SELECT'){
+        inp.value = String(w);
+      } else {
+        inp.value = (w === null || w === undefined) ? '' : w;
+      }
+    });
+    $('rijtijd-label').textContent = (f.rijtijd_max || 0) + ' min';
+  }
+
+  function queryVan(f, extra){
+    var q = [];
+    var sleutels = ['prijs_min','prijs_max','m2_min','m2_max','perceel_min','kamers_min','bouwjaar_min',
+      'rijtijd_max','richting','alleen_nieuw_dagen','q','sortering','limiet','offset'];
+    sleutels.forEach(function(k){
+      var v = f[k];
+      if (v === null || v === undefined || v === '' || v === false) return;
+      q.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
+    });
+    ['energie','type','plaatsen_wel','plaatsen_niet','pc4_wel','pc4_niet'].forEach(function(k){
+      (f[k] || []).forEach(function(v){ q.push(encodeURIComponent(k) + '[]=' + encodeURIComponent(v)); });
+    });
+    ['toon_park','toon_weg','alleen_met_foto'].forEach(function(k){ if (f[k]) q.push(k + '=1'); });
+    (extra || []).forEach(function(s){ q.push(s); });
+    return q.join('&');
+  }
+
+  // ---------- woningen ----------
+  function woningKaart(w){
+    var kaart = maak('div', { class:'woning' });
+    var foto = maak('div', { class:'foto' });
+    var plaats = (w.plaats || '').slice(0, 22);
+    if (w.img){
+      var img = maak('img', { src: w.img + '_thumb.jpg', alt: w.straat + ' ' + (w.huisnr || ''), loading:'lazy' });
+      img.addEventListener('error', function(){
+        img.remove();
+        if (!foto.querySelector('.geen')) foto.appendChild(geenFoto(w));
+      });
+      foto.appendChild(img);
+    } else foto.appendChild(geenFoto(w));
+
+    var badges = maak('div', { class:'badges' });
+    if (isNieuw(w.eerst_gezien)) badges.appendChild(maak('span', { class:'badge nieuw' }, 'nieuw'));
+    if (w.park) badges.appendChild(maak('span', { class:'badge park' }, 'vakantiepark'));
+    if (w.weg) badges.appendChild(maak('span', { class:'badge weg' }, 'verkocht?'));
+    if (w.market_label === 'PRICE_DOWN' || (w.prijs_eerder && w.prijs_eerder > w.prijs)) badges.appendChild(maak('span', { class:'badge' }, 'prijs gedaald'));
+    foto.appendChild(badges);
+
+    var ster = maak('button', { class:'ster' + (S.fav[w.id] ? ' aan' : ''), title:'Bewaren als favoriet' }, '★');
+    ster.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var aan = !S.fav[w.id];
+      post('/api/favoriet', { id: w.id, aan: aan }).then(function(){
+        if (aan) S.fav[w.id] = 1; else delete S.fav[w.id];
+        ster.className = 'ster' + (aan ? ' aan' : '');
+      }).catch(function(e){ meld(e.message, 'fout'); });
+    });
+    foto.appendChild(ster);
+    kaart.appendChild(foto);
+
+    var lijf = maak('div', { class:'lijf' });
+    lijf.appendChild(maak('div', { class:'adres' }, (w.straat || '') + ' ' + (w.huisnr || '')));
+    lijf.appendChild(maak('div', { class:'plaats' }, (w.postcode || '') + ' ' + (w.plaats || '')));
+    lijf.appendChild(maak('div', { class:'prijs' }, euro(w.prijs)));
+    var meta = maak('div', { class:'meta' });
+    meta.appendChild(maak('span', null, w.m2 ? w.m2 + ' m²' : '– m²'));
+    meta.appendChild(maak('span', null, w.m2 ? euro(Math.round(w.prijs / w.m2)) + '/m²' : ''));
+    meta.appendChild(maak('span', null, w.rijtijd ? Math.round(w.rijtijd / 60) + ' min rijden' : 'rijtijd onbekend'));
+    if (w.kamers) meta.appendChild(maak('span', null, w.kamers + ' kamers'));
+    if (w.bouwjaar) meta.appendChild(maak('span', null, w.bouwjaar));
+    if (w.energie) meta.appendChild(maak('span', null, 'label ' + (w.energie === 'APLUS' ? 'A+' : w.energie)));
+    lijf.appendChild(meta);
+    if (w.object_type) lijf.appendChild(maak('div', { class:'plaats' }, w.object_type));
+    var voet = maak('div', { class:'voet' });
+    var open = maak('a', { href: w.url, target:'_blank', rel:'noopener' }, 'Bekijk op de website ↗');
+    voet.appendChild(open);
+    var meer = maak('a', { href:'#' }, 'Details');
+    meer.addEventListener('click', function(ev){ ev.preventDefault(); toonDetail(w.id); });
+    voet.appendChild(meer);
+    lijf.appendChild(voet);
+    kaart.appendChild(lijf);
+
+    kaart.addEventListener('click', function(){ toonDetail(w.id); });
+    return kaart;
+  }
+
+  function geenFoto(w){
+    var d = maak('div', { class:'geen' });
+    d.appendChild(maak('b', null, 'WR'));
+    d.appendChild(maak('span', null, 'geen foto bij deze woning'));
+    if (w && w.plaats) d.appendChild(maak('span', null, w.plaats));
+    return d;
+  }
+
+  function isNieuw(datum){
+    if (!datum) return false;
+    return (Date.now() - new Date(datum).getTime()) < 7 * 86400000;
+  }
+
+  function laadWoningen(meer){
+    if (!meer) { S.rijen = []; S.filter.offset = 0; }
+    $('telling').textContent = 'Laden…';
+    haal('/api/woningen?' + queryVan(S.filter)).then(function(d){
+      S.totaal = d.totaal;
+      S.rijen = S.rijen.concat(d.rijen);
+      S.facetten = d.facetten;
+      tekenRijen();
+    }).catch(function(e){ meld(e.message, 'fout'); $('telling').textContent = 'Er ging iets mis.'; });
+  }
+
+  function tekenRijen(){
+    var r = $('rooster');
+    r.innerHTML = '';
+    S.rijen.forEach(function(w){ r.appendChild(woningKaart(w)); });
+    if (!S.rijen.length){
+      r.appendChild(maak('div', { class:'kaart-blok hulp' },
+        'Geen woningen gevonden met deze filters. Zet de rijtijd ruimer, verhoog het budget, of laat een filter weg.'));
+    }
+    $('telling').innerHTML = '<b>' + S.totaal.toLocaleString('nl-NL') + '</b> woningen gevonden' +
+      (S.rijen.length < S.totaal ? ' · ' + S.rijen.length + ' getoond' : '');
+    $('knop-meer').className = 'knop licht' + (S.rijen.length < S.totaal ? '' : ' verborgen');
+  }
+
+  function laadFav(){
+    return haal('/api/favorieten').then(function(d){
+      S.fav = {};
+      d.rijen.forEach(function(w){ S.fav[w.id] = 1; });
+    }).catch(function(){});
+  }
+
+  // ---------- detail ----------
+  function toonDetail(id){
+    haal('/api/woning/' + id).then(function(d){
+      var w = d.woning;
+      S.beheer = d.beheer ? S.beheer : S.beheer;
+      $('modal-titel').textContent = (w.straat || '') + ' ' + (w.huisnr || '') + ' · ' + (w.plaats || '');
+      var i = $('modal-inhoud');
+      i.innerHTML = '';
+      if (w.img){ var im = maak('img', { class:'groot', src: w.img + '.jpg', alt:'' }); i.appendChild(im); }
+      var kop = maak('div');
+      kop.appendChild(maak('div', { class:'prijs' }, euro(w.prijs)));
+      if (w.prijs_eerder && w.prijs_eerder !== w.prijs) kop.appendChild(maak('div', { class:'hulp' }, 'eerder ' + euro(w.prijs_eerder)));
+      i.appendChild(kop);
+      var r = maak('div', { class:'raster' });
+      [['Woonoppervlak', w.m2 ? w.m2 + ' m²' : '–'], ['Prijs per m²', w.m2 ? euro(Math.round(w.prijs / w.m2)) : '–'],
+       ['Perceel', w.perceel ? w.perceel + ' m²' : '–'], ['Kamers', w.kamers || '–'],
+       ['Bouwjaar', w.bouwjaar || '–'], ['Energielabel', w.energie ? (w.energie === 'APLUS' ? 'A+' : w.energie) : '–'],
+       ['Soort', w.object_type || '–'], ['Rijtijd', w.rijtijd ? Math.round(w.rijtijd / 60) + ' min' : '–'],
+       ['Eerst gezien', (w.eerst_gezien || '').slice(0, 10)], ['Makelaar', w.makelaar || '–']].forEach(function(p){
+        var d2 = maak('div'); d2.appendChild(maak('span', null, p[0])); d2.appendChild(maak('b', null, String(p[1]))); r.appendChild(d2);
+      });
+      i.appendChild(r);
+      if (w.park_reden) i.appendChild(maak('div', { class:'melding' }, 'Als vakantiepark aangemerkt: ' + w.park_reden));
+      if (w.prijzen && w.prijzen.length) i.appendChild(maak('div', { class:'hulp' },
+        'Prijsgeschiedenis: ' + w.prijzen.map(function(p){ return euro(p.prijs); }).join(' → ')));
+
+      var not = maak('textarea', { placeholder:'Wat vond je van deze woning?' });
+      not.value = w.notitie || '';
+      i.appendChild(not);
+      var rij2 = maak('div', { class:'rij' });
+      var bewaar = maak('button', { class:'knop' }, 'Notitie bewaren');
+      bewaar.addEventListener('click', function(){
+        post('/api/favoriet/notitie', { id: w.id, notitie: not.value }).then(function(){
+          meld('Notitie bewaard.', 'goed');
+        }).catch(function(e){ meld(e.message, 'fout'); });
+      });
+      rij2.appendChild(bewaar);
+      var favKnop = maak('button', { class:'knop licht' }, S.fav[w.id] ? 'Uit favorieten' : 'Bewaren als favoriet');
+      favKnop.addEventListener('click', function(){
+        var aan = !S.fav[w.id];
+        post('/api/favoriet', { id: w.id, aan: aan, notitie: not.value }).then(function(){
+          if (aan) S.fav[w.id] = 1; else delete S.fav[w.id];
+          meld(aan ? 'Bij favorieten gezet.' : 'Uit favorieten gehaald.', 'goed');
+          laadFavorieten();
+        }).catch(function(e){ meld(e.message, 'fout'); });
+      });
+      rij2.appendChild(favKnop);
+      var link = maak('a', { class:'knop licht', href: w.url, target:'_blank', rel:'noopener' }, 'Naar de website ↗');
+      rij2.appendChild(link);
+      i.appendChild(rij2);
+
+      if (S.beheer.ingelogd){
+        var rij3 = maak('div', { class:'rij' });
+        var pk = maak('button', { class:'knop licht' }, w.park ? 'Toch geen park' : 'Als park aanmerken');
+        pk.addEventListener('click', function(){
+          post('/api/woning/' + w.id, { actie:'park', aan: !w.park }).then(function(){ meld('Aangepast.', 'goed'); toonDetail(w.id); laadWoningen(); });
+        });
+        rij3.appendChild(pk);
+        var wk = maak('button', { class:'knop licht' }, w.weg ? 'Toch niet verkocht' : 'Verbergen (verkocht)');
+        wk.addEventListener('click', function(){
+          post('/api/woning/' + w.id, { actie:'weg', aan: !w.weg }).then(function(){ meld('Aangepast.', 'goed'); laadWoningen(); });
+        });
+        rij3.appendChild(wk);
+        i.appendChild(rij3);
+      }
+      $('modal').className = 'modal aan';
+    }).catch(function(e){ meld(e.message, 'fout'); });
+  }
+
+  // ---------- favorieten ----------
+  function laadFavorieten(){
+    haal('/api/favorieten').then(function(d){
+      var l = $('favorieten-lijst');
+      l.innerHTML = '';
+      if (!d.rijen.length){ l.appendChild(maak('div', { class:'hulp' }, 'Nog geen favorieten.')); return; }
+      d.rijen.forEach(function(w){
+        var b = maak('div', { class:'kaart-blok' });
+        b.appendChild(maak('div', { class:'adres' }, (w.straat || '') + ' ' + (w.huisnr || '') + ' · ' + (w.postcode || '') + ' ' + (w.plaats || '')));
+        b.appendChild(maak('div', { class:'prijs' }, euro(w.prijs)));
+        var meta = maak('div', { class:'meta' });
+        meta.appendChild(maak('span', null, w.m2 ? w.m2 + ' m²' : '–'));
+        meta.appendChild(maak('span', null, w.rijtijd ? Math.round(w.rijtijd / 60) + ' min' : '–'));
+        b.appendChild(meta);
+        if (w.notitie) b.appendChild(maak('div', { class:'hulp', style:'margin-top:8px' }, 'Notitie: ' + w.notitie));
+        var r = maak('div', { class:'rij', style:'margin-top:9px' });
+        var a = maak('a', { class:'knop licht', href:w.url, target:'_blank', rel:'noopener' }, 'Bekijk ↗');
+        r.appendChild(a);
+        var det = maak('button', { class:'knop licht' }, 'Details en notitie');
+        det.addEventListener('click', function(){ toonDetail(w.id); });
+        r.appendChild(det);
+        var weg = maak('button', { class:'knop licht' }, 'Uit favorieten');
+        weg.addEventListener('click', function(){
+          post('/api/favoriet', { id:w.id, aan:false }).then(function(){ delete S.fav[w.id]; laadFavorieten(); });
+        });
+        r.appendChild(weg);
+        b.appendChild(r);
+        l.appendChild(b);
+      });
+    }).catch(function(e){ meld(e.message, 'fout'); });
+  }
+
+  // ---------- presets ----------
+  function laadPresets(){
+    haal('/api/filters').then(function(d){
+      S.presets = d.filters;
+      var c = $('chips-presets');
+      c.innerHTML = '';
+      if (!d.filters.length){ c.appendChild(maak('span', { class:'hulp' }, 'Nog geen bewaarde zoekopdrachten.')); return; }
+      d.filters.forEach(function(p){
+        var chip = maak('span', { class:'chip' }, p.naam + (p.notificeren ? ' 🔔' : ''));
+        chip.title = 'Klik om deze zoekopdracht te laden';
+        chip.addEventListener('click', function(){
+          S.filter = Object.assign({}, STANDAARD, p.filter);
+          vulVorm(); laadWoningen();
+          meld('Zoekopdracht "' + p.naam + '" geladen.', 'goed');
+        });
+        c.appendChild(chip);
+        var x = maak('span', { class:'chip' }, '✕');
+        x.title = 'Zoekopdracht "' + p.naam + '" verwijderen';
+        x.addEventListener('click', function(){
+          if (!S.beheer.ingelogd){ meld('Alleen de beheerder kan zoekopdrachten verwijderen.', 'fout'); return; }
+          post('/api/filters/weg', { id:p.id }).then(laadPresets);
+        });
+        c.appendChild(x);
+      });
+    }).catch(function(){});
+  }
+
+  // ---------- kaart ----------
+  function tekenKaart(){
+    if (!kaart){
+      kaart = L.map('kaart').setView([52.155, 5.30], 10);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18, attribution: '&copy; OpenStreetMap-bijdragers'
+      }).addTo(kaart);
+    }
+    haal('/api/kaart?' + queryVan(S.filter)).then(function(d){
+      if (puntenLaag) kaart.removeLayer(puntenLaag);
+      puntenLaag = L.layerGroup();
+      d.punten.forEach(function(p){
+        if (!p.lat || !p.lon) return;
+        var kleur = p.park ? '#d9822b' : '#1e8e5a';
+        var stip = L.circleMarker([p.lat, p.lon], { radius:5, color:'#fff', weight:1.2, fillColor:kleur, fillOpacity:.95 });
+        stip.bindPopup('<b>' + (p.straat || '') + ' ' + (p.huisnr || '') + '</b><br>' + euro(p.prijs) +
+          (p.m2 ? ' · ' + p.m2 + ' m²' : '') + '<br>' + (p.rijtijd ? Math.round(p.rijtijd / 60) + ' min rijden<br>' : '') +
+          '<a href="#" data-woning="' + p.id + '">Details</a>');
+        stip.on('popupopen', function(ev){
+          var knoop = ev.popup.getElement().querySelector('[data-woning]');
+          if (knoop) knoop.addEventListener('click', function(e2){ e2.preventDefault(); toonDetail(Number(knoop.getAttribute('data-woning'))); });
+        });
+        stip.addTo(puntenLaag);
+      });
+      puntenLaag.addTo(kaart);
+      if (!gebiedLaag){
+        fetch('/data/zoekgebied.json').then(function(r){ return r.json(); }).then(function(g){
+          var ring = g.ring.map(function(p){ return [p[0], p[1]]; });
+          gebiedLaag = L.layerGroup();
+          L.polygon(ring, { color:'#1e73be', weight:2, dashArray:'8 6', fill:false }).addTo(gebiedLaag);
+          L.circleMarker([g.start[0], g.start[1]], { radius:7, color:'#fff', weight:2, fillColor:'#1e73be', fillOpacity:1 })
+            .bindPopup('Mediapark Hilversum').addTo(gebiedLaag);
+          gebiedLaag.addTo(kaart);
+        });
+      }
+    }).catch(function(e){ meld(e.message, 'fout'); });
+  }
+
+  // ---------- beheer ----------
+  function laadBeheer(){
+    return haal('/api/beheer').then(function(d){
+      S.beheer = d;
+      var uitleg = $('beheer-uitleg'), inlog = $('beheer-inlog'), uit = $('beheer-uit'), delen = $('beheer-delen');
+      $('versie-tekst').textContent = 'WoningRadar versie ' + d.versie + '.';
+      if (!d.ingesteld){
+        uitleg.textContent = 'Er is nog geen wachtwoord ingesteld. Kies er hieronder een (minimaal 8 tekens). Alles wat de app verandert — filters, instellingen, meldingen, verversen — hoort bij deze beheerder. Kijken en zoeken kan iedereen.';
+        $('label-wachtwoord').textContent = 'Nieuw wachtwoord';
+        $('knop-beheer').textContent = 'Wachtwoord instellen';
+        inlog.className = 'rij';
+        $('vak-oud').className = 'veld verborgen';
+        uit.className = 'rij verborgen';
+        delen.className = 'verborgen';
+      } else if (d.ingelogd){
+        uitleg.textContent = 'Je bent ingelogd als beheerder.';
+        inlog.className = 'rij verborgen';
+        uit.className = 'rij';
+        delen.className = '';
+        laadStatus(); laadInstellingen(); laadBackup(); laadHandleiding();
+      } else {
+        uitleg.textContent = 'Deze app is vergrendeld. Log in om filters, instellingen en meldingen te beheren.';
+        $('label-wachtwoord').textContent = 'Wachtwoord';
+        $('knop-beheer').textContent = 'Inloggen';
+        inlog.className = 'rij';
+        $('vak-oud').className = 'veld verborgen';
+        uit.className = 'rij verborgen';
+        delen.className = 'verborgen';
+      }
+    });
+  }
+
+  function beheerKnop(){
+    var w = $('beheer-wachtwoord').value;
+    if (!S.beheer.ingesteld){
+      post('/api/beheer/wachtwoord', { nieuw: w }).then(function(){
+        $('beheer-wachtwoord').value = '';
+        meld('Wachtwoord ingesteld. Je bent nu beheerder.', 'goed');
+        laadBeheer();
+      }).catch(function(e){ meld(e.message, 'fout'); });
+    } else if ($('knop-beheer').textContent === 'Inloggen'){
+      post('/api/beheer/inloggen', { wachtwoord: w }).then(function(){
+        $('beheer-wachtwoord').value = '';
+        meld('Ingelogd.', 'goed'); laadBeheer(); laadWoningen();
+      }).catch(function(e){ meld(e.message, 'fout'); });
+    } else {
+      post('/api/beheer/wachtwoord', { oud: $('beheer-oud').value, nieuw: w }).then(function(){
+        $('beheer-wachtwoord').value = ''; $('beheer-oud').value = '';
+        meld('Wachtwoord gewijzigd.', 'goed'); laadBeheer();
+      }).catch(function(e){ meld(e.message, 'fout'); });
+    }
+  }
+
+  function laadStatus(){
+    haal('/api/status').then(function(d){
+      var t = $('status-tekst');
+      t.innerHTML = '';
+      t.appendChild(maak('div', null, 'Laatste ronde: ' + (d.laatste_run ? new Date(d.laatste_run).toLocaleString('nl-NL') : 'nog niet gedraaid')));
+      t.appendChild(maak('div', null, d.verslag));
+      t.appendChild(maak('div', null, 'Zoekgebied: ' + d.postcodes_in_gebied + ' postcodegebieden · verversen elke ' + d.interval_uur + ' uur'));
+      if (d.bezig) t.appendChild(maak('div', { class:'hulp' }, 'Bezig: ' + d.gedaan + '/' + d.totaal_postcodes + ' postcodes · ' + d.nieuw + ' nieuw'));
+      if (d.fouten) t.appendChild(maak('div', { class:'hulp' }, 'Mislukte postcodes: ' + d.fouten));
+      if (d.melding_fout) t.appendChild(maak('div', { class:'hulp' }, 'Let op, melding mislukte: ' + d.melding_fout));
+      var tb = $('tabel-runs');
+      tb.innerHTML = '<tr><th>Wanneer</th><th>Duur</th><th>Postcodes</th><th>Gezien</th><th>Nieuw</th></tr>';
+      d.runs.forEach(function(r){
+        var tr = maak('tr');
+        [new Date(r.wanneer).toLocaleString('nl-NL'), r.geduurd + ' s', r.postcodes, r.gevonden, r.nieuw]
+          .forEach(function(v){ tr.appendChild(maak('td', null, String(v))); });
+        tb.appendChild(tr);
+      });
+      $('pil-postcodes').textContent = d.postcodes_in_gebied + ' postcodegebieden';
+      $('pil-status').textContent = d.bezig ? 'bezig met verversen…' : (d.laatste_run ? 'bijgewerkt ' + new Date(d.laatste_run).toLocaleString('nl-NL') : 'nog niet gedraaid');
+      $('pil-status').className = 'pil' + (d.bezig ? ' bezig' : (d.laatste_run ? ' goed' : ''));
+    }).catch(function(){});
+  }
+
+  function laadInstellingen(){
+    haal('/api/instellingen').then(function(d){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-inst]'), function(inp){
+        var naam = inp.getAttribute('data-inst');
+        var w = d.instellingen[naam];
+        if (inp.type === 'checkbox') inp.checked = w === '1';
+        else if (inp.type === 'password') inp.value = '';
+        else if (w !== undefined && w !== null) inp.value = w;
+      });
+    }).catch(function(){});
+  }
+
+  function bewaarInstellingen(){
+    var lichaam = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-inst]'), function(inp){
+      var naam = inp.getAttribute('data-inst');
+      if (inp.type === 'checkbox') lichaam[naam] = inp.checked ? '1' : '0';
+      else lichaam[naam] = inp.value;
+    });
+    post('/api/instellingen', lichaam).then(function(){
+      $('instellingen-status').textContent = 'Bewaard om ' + new Date().toLocaleTimeString('nl-NL') + '.';
+      laadStatus();
+    }).catch(function(e){ meld(e.message, 'fout'); });
+  }
+
+  function laadBackup(){
+    haal('/api/backup').then(function(d){
+      var l = $('backup-lijst');
+      l.textContent = d.bestanden.length
+        ? 'Laatste back-ups: ' + d.bestanden.slice(0, 5).map(function(b){ return b.naam.slice(11, 30) + ' (' + Math.round(b.grootte / 1024) + ' kB)'; }).join(', ')
+        : 'Nog geen back-ups gemaakt.';
+    }).catch(function(){});
+  }
+
+  function laadHandleiding(){
+    haal('/api/handleiding').then(function(d){
+      $('handleiding').innerHTML = d.tekst
+        .split('\n').map(function(r){
+          if (/^#\s/.test(r)) return '<b>' + esc(r.slice(2)) + '</b>';
+          if (/^##\s/.test(r)) return '<br><b>' + esc(r.slice(3)) + '</b>';
+          if (/^[-*]\s/.test(r)) return '• ' + esc(r.slice(2));
+          return esc(r);
+        }).join('<br>');
+    }).catch(function(){});
+  }
+  function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  // ---------- tabbladen ----------
+  function kiesTab(naam){
+    S.tab = naam;
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function(b){
+      b.className = b.getAttribute('data-tab') === naam ? 'aan' : '';
+    });
+    ['woningen','kaart','favorieten','beheer'].forEach(function(t){
+      $('paneel-' + t).className = t === naam ? '' : 'verborgen';
+    });
+    if (naam === 'kaart'){ setTimeout(function(){ if (kaart) kaart.invalidateSize(); tekenKaart(); }, 60); }
+    if (naam === 'favorieten') laadFavorieten();
+    if (naam === 'beheer') laadBeheer();
+  }
+
+  // ---------- opstarten ----------
+  function start(){
+    bouwFilterVakken();
+    vulVorm();
+
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function(b){
+      b.addEventListener('click', function(){ kiesTab(b.getAttribute('data-tab')); });
+    });
+    $('knop-meer-filters').addEventListener('click', function(){
+      var v = $('meer-filters');
+      v.className = v.className === 'verborgen' ? '' : 'verborgen';
+      this.textContent = v.className === 'verborgen' ? 'Meer filters' : 'Minder filters';
+    });
+    $('f_rijtijd_max').addEventListener('input', function(){ $('rijtijd-label').textContent = this.value + ' min'; });
+    $('knop-toepassen').addEventListener('click', function(){ S.filter = leesVorm(); laadWoningen(); });
+    $('knop-wissen').addEventListener('click', function(){
+      S.filter = Object.assign({}, STANDAARD); vulVorm(); laadWoningen();
+      meld('Filters teruggezet naar de standaard.', 'goed');
+    });
+    $('f_q').addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ S.filter = leesVorm(); laadWoningen(); } });
+    $('f_sortering').addEventListener('change', function(){ S.filter = leesVorm(); laadWoningen(); });
+    $('knop-meer').addEventListener('click', function(){ S.filter.offset = S.rijen.length; laadWoningen(true); });
+    $('knop-csv').addEventListener('click', function(){
+      window.location.href = '/api/export.csv?' + queryVan(S.filter, ['limiet=5000']);
+    });
+    $('knop-preset-opslaan').addEventListener('click', function(){
+      var naam = $('preset-naam').value.trim();
+      if (!naam){ meld('Geef de zoekopdracht eerst een naam.', 'fout'); return; }
+      if (!S.beheer.ingelogd){ meld('Bewaarde zoekopdrachten horen bij de beheerder. Log in onder Beheer.', 'fout'); return; }
+      post('/api/filters', { naam: naam, filter: leesVorm(), notificeren: $('preset-melding').checked })
+        .then(function(){ $('preset-naam').value = ''; meld('Zoekopdracht bewaard.', 'goed'); laadPresets(); })
+        .catch(function(e){ meld(e.message, 'fout'); });
+    });
+
+    $('knop-beheer').addEventListener('click', beheerKnop);
+    $('knop-uitloggen').addEventListener('click', function(){
+      post('/api/beheer/uitloggen').then(function(){ meld('Uitgelogd.', 'goed'); laadBeheer(); });
+    });
+    $('knop-wachtwoord-wijzigen').addEventListener('click', function(){
+      $('knop-beheer').textContent = 'Wachtwoord wijzigen';
+      $('label-wachtwoord').textContent = 'Nieuw wachtwoord';
+      $('vak-oud').className = 'veld';
+      $('beheer-inlog').className = 'rij';
+      $('beheer-uit').className = 'rij verborgen';
+    });
+    $('knop-verversen').addEventListener('click', function(){
+      post('/api/ververs', {}).then(function(){ meld('Verversen gestart. Dit duurt enkele minuten.', 'goed'); laadStatus(); })
+        .catch(function(e){ meld(e.message, 'fout'); });
+    });
+    $('knop-status').addEventListener('click', laadStatus);
+    $('knop-instellingen').addEventListener('click', bewaarInstellingen);
+    $('knop-backup').addEventListener('click', function(){
+      post('/api/backup', {}).then(function(d){ meld('Back-up gemaakt: ' + d.bestand, 'goed'); laadBackup(); })
+        .catch(function(e){ meld(e.message, 'fout'); });
+    });
+    $('modal-sluit').addEventListener('click', function(){ $('modal').className = 'modal'; });
+    $('modal').addEventListener('click', function(ev){ if (ev.target === $('modal')) $('modal').className = 'modal'; });
+
+    laadFav().then(function(){ laadWoningen(); });
+    laadPresets();
+    laadStatus();
+    laadBeheer();
+    setInterval(laadStatus, 30000);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</body>
+</html>

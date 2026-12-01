@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>WoningRadar · omslagbeeld</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 840px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #0b1f38;
+    color: #fff;
+    position: relative;
+  }
+  .lucht {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(1100px 620px at 12% -10%, rgba(95,240,232,.30), transparent 62%),
+      radial-gradient(1000px 700px at 92% 8%, rgba(46,163,242,.42), transparent 60%),
+      linear-gradient(135deg, #0d2a4d 0%, #123a68 48%, #0b1f38 100%);
+  }
+  .raster {
+    position: absolute; inset: 0; opacity: .16;
+    background-image: linear-gradient(rgba(255,255,255,.22) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.22) 1px, transparent 1px);
+    background-size: 62px 62px;
+    mask-image: radial-gradient(circle at 30% 40%, #000 0%, transparent 78%);
+  }
+  .plaat { position: absolute; inset: 0; display: flex; }
+
+  /* linkerhelft: merk en boodschap */
+  .links { width: 620px; padding: 62px 0 0 76px; position: relative; z-index: 3; }
+  .merk { display: flex; align-items: center; gap: 18px; }
+  .merk img { height: 66px; width: 66px; border-radius: 16px; background: #fff; padding: 6px; }
+  .merk .naam { font-size: 33px; font-weight: 800; letter-spacing: -.4px; }
+  .merk .onder { font-size: 14px; letter-spacing: 3.4px; color: #9dc8ee; font-weight: 600; margin-top: 2px; }
+
+  h1 { font-size: 66px; line-height: 1.03; font-weight: 800; letter-spacing: -1.6px; margin-top: 52px; }
+  h1 em { font-style: normal; background: linear-gradient(100deg, #5ff0e8, #7fd0ff 55%, #2ea3f2);
+          -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ondertekst { margin-top: 22px; font-size: 21px; line-height: 1.55; color: #cbdef2; max-width: 500px; }
+
+  .kenmerken { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; max-width: 520px; }
+  .chip { border: 1px solid rgba(157,200,238,.36); background: rgba(255,255,255,.07);
+          border-radius: 999px; padding: 9px 17px; font-size: 15px; color: #dcebfa; }
+  .chip b { color: #fff; font-weight: 700; }
+
+  .cijfers { display: flex; gap: 40px; margin-top: 46px; }
+  .cijfer .groot { font-size: 40px; font-weight: 800; letter-spacing: -1px; color: #fff; }
+  .cijfer .klein { font-size: 13.5px; color: #9dc8ee; margin-top: 4px; letter-spacing: .3px; }
+
+  /* rechterhelft: het scherm */
+  .rechts { flex: 1; position: relative; z-index: 2; }
+  .venster {
+    position: absolute; left: 42px; top: 96px; width: 1010px; height: 700px;
+    border-radius: 18px 0 0 0; overflow: hidden;
+    box-shadow: -26px 24px 70px rgba(3,12,26,.62), 0 0 0 1px rgba(255,255,255,.16);
+    background: #f4f7fb;
+  }
+  .balk { height: 40px; background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 16px;
+          border-bottom: 1px solid #e3eaf4; }
+  .balk i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .balk .adres { margin-left: 12px; flex: 1; height: 22px; border-radius: 999px; background: #eef3fa;
+                 color: #7f96ad; font-size: 12px; line-height: 22px; padding: 0 14px; font-style: normal;
+                 font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .venster img { width: 100%; display: block; }
+  .gloed { position: absolute; left: 0; bottom: 0; width: 1010px; height: 190px;
+           background: linear-gradient(transparent, #0b1f38 88%); }
+</style>
+</head>
+<body>
+  <div class="lucht"></div>
+  <div class="raster"></div>
+  <div class="plaat">
+    <div class="links">
+      <div class="merk">
+        <img src="../public/assets/werdens-media-logo.png" alt="">
+        <div>
+          <div class="naam">WoningRadar</div>
+          <div class="onder">WERDENS MEDIA</div>
+        </div>
+      </div>
+      <h1>Elke woning binnen <em>45 minuten</em> van het Mediapark</h1>
+      <div class="ondertekst">Zelfgehoste radar die het koopaanbod 24/7 volgt, met je eigen filters,
+        kaart, favorieten en meldingen.</div>
+      <div class="kenmerken">
+        <span class="chip"><b>262</b> postcodegebieden</span>
+        <span class="chip"><b>4.314</b> woningen gevolgd</span>
+        <span class="chip"><b>188</b> in het standaardfilter</span>
+        <span class="chip">eigen filters</span>
+        <span class="chip">Proxmox-LXC</span>
+      </div>
+      <div class="cijfers">
+        <div class="cijfer"><div class="groot">45 min</div><div class="klein">rijtijd vanaf het Mediapark</div></div>
+        <div class="cijfer"><div class="groot">24/7</div><div class="klein">volgt het aanbod</div></div>
+        <div class="cijfer"><div class="groot">0</div><div class="klein">externe pakketten</div></div>
+      </div>
+    </div>
+    <div class="rechts">
+      <div class="venster">
+        <div class="balk">
+          <i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+          <span class="adres">http://192.168.1.100/</span>
+        </div>
+        <img src="img/woningen.png" alt="WoningRadar">
+      </div>
+      <div class="gloed"></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Database en back-ups horen niet in de repo: die maakt de app zelf aan.
+data/*.db
+data/*.db-shm
+data/*.db-wal
+backup/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Tijdelijke rommel van de schermafbeeldingen en de demo-opname
+/tmp/wr-frames*
+.wr-frames/
+
+# Draaiende processen en omgeving
+*.log
+.env

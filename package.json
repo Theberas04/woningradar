@@ -1,0 +1,21 @@
+{
+  "name": "woningradar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zelfgehoste woningradar voor Werdens Media: volgt het koopaanbod binnen een zelfgekozen rijtijd vanaf het Mediapark in Hilversum.",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/app.test.js",
+    "schermen": "python3 scripts/schiet-schermen.py",
+    "controleer": "node scripts/controleer-aanbod.js"
+  },
+  "author": "Tom Werdens",
+  "dependencies": {},
+  "devDependencies": {}
+}
