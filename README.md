@@ -4,7 +4,7 @@
 
 [![Node.js 22](https://img.shields.io/badge/Node.js-22-2ea3f2?logo=nodejs&logoColor=white)](https://nodejs.org)
 [![geen npm-afhankelijkheden](https://img.shields.io/badge/npm--afhankelijkheden-geen-5ff0e8)](package.json)
-[![tests 22 groen](https://img.shields.io/badge/tests-22%20groen-2ea3f2)](test/app.test.js)
+[![tests 38 groen](https://img.shields.io/badge/tests-38%20groen-2ea3f2)](test/app.test.js)
 [![Proxmox LXC](https://img.shields.io/badge/Proxmox-LXC-1e73be)](deploy/proxmox)
 [![licentie: alle rechten voorbehouden](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-94a3b8)](#licentie)
 
@@ -14,6 +14,31 @@ SQLite, geen externe pakketten en geen cloud die meeleest.
 
 Gebruik van de app zelf staat in [HANDLEIDING.md](HANDLEIDING.md). Dit bestand gaat over
 installeren, bijwerken en beheer op de server.
+
+## Wat de app doet
+
+**Zoeken en filteren** — prijs, oppervlakte, perceel, kamers, bouwjaar, energielabel, soort
+woning, plaats, postcodegebied, rijtijd, en een zelfgetekend gebied op de kaart. Sorteren op
+vraagprijs, prijs per m², oppervlak, rijtijd, bouwjaar of nieuw in het aanbod. Bewaarde
+zoekopdrachten komen als knoppen terug en kunnen je melden bij nieuwe woningen.
+
+**Beoordelen** — per woning de vraagprijs, de prijs per m² én het gemiddelde van de plaats met
+het verschil in procenten, de bruto maandlasten bij de rente en looptijd die jij instelt, de
+rijtijd, de prijsgeschiedenis, en wat er in de buurt is (supermarkt, school, station, groen)
+uit OpenStreetMap.
+
+**Vergelijken** — zet tot vier woningen naast elkaar; de app licht per regel de gunstigste
+waarde uit.
+
+**Bijhouden** — favorieten met notities, een tijdlijn per woning voor biedingen, tegenbods,
+reacties en bezichtigingen, en een bellijst met prijsdalingen. Meldingen gaan naar Slack, naar de
+mail en rechtstreeks naar je telefoon via web-push.
+
+**Kaart** — alle treffers binnen de filters, een warmtebeeld van waar het meeste aanbod staat,
+en de mogelijkheid zelf een gebied te tekenen waarbinnen je zoekt.
+
+**Beheer** — rondes met verslag, instellingen, gebruikersaccounts met rollen, back-ups, het
+PDF-rapport en het CSV-bestand van je selectie, en de foto's die de app zelf bewaart.
 
 ## Zo ziet het eruit
 
@@ -25,12 +50,12 @@ installeren, bijwerken en beheer op de server.
 
 | | |
 |---|---|
-| ![Kaart](docs/img/kaart.png) | ![Detail](docs/img/detail.png) |
-| **Kaart** — het zoekgebied met alle treffers, gevoed door de rijtijden vanaf het Mediapark | **Woningdetail** — alle kenmerken, prijsgeschiedenis en de link naar de bron |
-| ![Filters](docs/img/filters.png) | ![Beheer](docs/img/beheer.png) |
-| **Filters** — prijs, oppervlakte, kamers, bouwjaar, energie, plaats, postcode en richting | **Beheer** — rondes, instellingen, back-ups en meldingen |
-| ![Telefoon: woningen](docs/img/woningen-telefoon.png) | ![Telefoon: kaart](docs/img/kaart-telefoon.png) |
-| **Telefoon** — dezelfde app, installeerbaar als PWA | **Telefoon** — kaart met popups |
+| ![Vergelijken](docs/img/vergelijk.png) | ![Detail](docs/img/detail.png) |
+| **Vergelijken** — tot vier woningen naast elkaar, met de gunstigste waarde uitgelicht | **Woningdetail** — kenmerken, maandlasten, bod en traject, en de buurt erbij |
+| ![Kaart met warmtebeeld](docs/img/kaart-warmte.png) | ![Filters](docs/img/filters.png) |
+| **Kaart met warmtebeeld** — waar staat het meeste aanbod? | **Filters** — prijs, maandlasten, oppervlakte, energie, zelfgetekend gebied en bron |
+| ![Beheer](docs/img/beheer.png) | ![Telefoon](docs/img/woningen-telefoon.png) |
+| **Beheer** — rondes, instellingen, gebruikers, foto's en meldingen | **Telefoon** — dezelfde app, installeerbaar als PWA, met web-push |
 
 ## Installeren op Proxmox
 
@@ -105,9 +130,20 @@ pagina; Leaflet is meegeleverd, dus de app doet geen beroep op een CDN.
   TLS-vingerafdruk van Node's fetch blokkeert)
 - `lib/ritten.js` — rijtijden vanaf het Mediapark: een meegeleverde postcodetabel plus OSRM per adres
 - `lib/park.js` — haalt vakantieparken, parkeerplaatsen, bedrijfsruimte en losse grond uit de lijst
-- `lib/radar.js` — de ronde: ophalen, bijwerken, nieuwe woningen beoordelen, melden
-- `lib/filters.js` — één filterdefinitie voor lijst, kaart, CSV en meldingen
-- `lib/beheer.js` — wachtwoord (scrypt) en sessies
+- `lib/radar.js` — de ronde: ophalen, bijwerken, nieuwe woningen beoordelen, melden; houdt per
+  postcodegebied bij wat er veranderde, zodat lege gebieden minder vaak langsgelopen worden
+- `lib/filters.js` — één filterdefinitie voor lijst, kaart, CSV en meldingen, inclusief het
+  zelfgetekende gebied en het filter op maandlasten
+- `lib/lasten.js` — bruto maandlasten (annuïteit) en de omgekeerde berekening
+- `lib/gebied.js` — punt-in-veelhoek voor zelfgetekende zoekgebieden
+- `lib/fotos.js` — foto's één keer ophalen en zelf bewaren, plus opruimen
+- `lib/meldingen.js` — de bellijst en het doorsturen van prijsdalingen
+- `lib/buurt.js` — buurtgegevens uit OpenStreetMap, per postcodegebied bewaard
+- `lib/pdf.js` — klein PDF-schrijvertje voor het rapport (tekst, kaders en JPEG-foto's)
+- `lib/push.js` — web-push: VAPID en aes128gcm-versleuteling, zonder pakketten
+- `lib/gebruikers.js` — accounts met rollen (beheerder of kijker)
+- `lib/bronnen/marktplaats.js` — tweede bron, als aanvulling en achtervang
+- `lib/beheer.js` — wachtwoord (scrypt), sessies en rollen
 - `lib/notify.js` — Slack en e-mail (SMTP zonder pakketten)
 - `lib/backup.js` — dagelijkse back-up van eigen gegevens
 - `data/postcodes.json` — 2.546 postcodegebieden met coördinaten en rijtijd vanaf het Mediapark

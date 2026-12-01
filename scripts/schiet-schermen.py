@@ -100,7 +100,21 @@ try:
     b.js("document.getElementById('knop-meer-filters').click()")
     time.sleep(0.6)
 
-    b.js("document.querySelector('.woning .voet a:last-child').click()")
+    # Vergelijken: drie woningen aanvinken en naast elkaar zetten.
+    b.js('''(() => {
+      const v = [...document.querySelectorAll('.vergelijk-hulp input')].slice(0, 3);
+      v.forEach((c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+      return true;
+    })()''')
+    time.sleep(1)
+    b.js("document.querySelector('#vergelijk-balk .knop').click()")
+    time.sleep(2.5)
+    meet(b, 'vergelijk')
+    schiet(b, 'vergelijk.png')
+    b.js("document.getElementById('modal-sluit').click()")
+    time.sleep(0.8)
+
+    b.js("document.querySelector('.woning .voet a:nth-of-type(2)').click()")
     if wacht_op(b, "document.getElementById('modal').className.indexOf('aan') >= 0", 15):
         time.sleep(2.2)
         meet(b, 'detail')
@@ -113,6 +127,12 @@ try:
     print('kaart')
     meet(b, 'kaart')
     schiet(b, 'kaart.png')
+
+    b.js("document.getElementById('knop-warmte').click()")
+    time.sleep(4)
+    print('kaart met warmtebeeld')
+    meet(b, 'kaart-warmte')
+    schiet(b, 'kaart-warmte.png')
 
     # Beheer: inloggen buiten de browser om en het koekje in de browser zetten.
     koekje = zet_beheerder()

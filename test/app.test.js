@@ -487,3 +487,377 @@ test('de postcodetabel is bruikbaar', () => {
     assert.ok(tabel[sleutel].lat && tabel[sleutel].lon);
   }
 });
+
+// ---------------------------------------------------------------- maandlasten
+
+test('maandlasten: annuïteit en de omgekeerde weg', () => {
+  const lasten = require('../lib/lasten.js');
+  // 300.000 tegen 4% over 30 jaar is ongeveer 1.432 euro per maand.
+  const maand = lasten.maandbedrag(300000, { rente: 4, looptijd: 30, inleg: 0 });
+  assert.ok(maand > 1420 && maand < 1445, `onverwachte maandlast: ${maand}`);
+
+  // Bij een heel lage rente nadert het de lening gedeeld door het aantal maanden (1000).
+  const bijnaRenteloos = lasten.maandbedrag(360000, { rente: 0.01, looptijd: 30 });
+  assert.ok(Math.abs(bijnaRenteloos - 1000) < 5, `onverwacht: ${bijnaRenteloos}`);
+
+  // Eigen inleg verlaagt de lening.
+  const metInleg = lasten.maandbedrag(300000, { rente: 4, looptijd: 30, inleg: 50000 });
+  assert.ok(metInleg < maand, 'eigen inleg zou de maandlast moeten verlagen');
+
+  // En de omgekeerde berekening komt uit op dezelfde prijs.
+  for (const bedrag of [800, 1100, 1500]) {
+    const prijs = lasten.prijsVoorMaandbedrag(bedrag, { rente: 4, looptijd: 30, inleg: 0 });
+    const terug = lasten.maandbedrag(prijs, { rente: 4, looptijd: 30, inleg: 0 });
+    assert.ok(Math.abs(terug - bedrag) < 1, `rondje klopt niet: ${bedrag} -> ${prijs} -> ${terug}`);
+  }
+});
+
+test('maandlasten: onzin wordt binnen de perken getrokken', () => {
+  const lasten = require('../lib/lasten.js');
+  const schoon = lasten.schoon({ rente: -5, looptijd: 999, inleg: -100 });
+  assert.ok(schoon.rente >= 0.01);
+  assert.ok(schoon.looptijd <= 50);
+  assert.equal(schoon.inleg, 0);
+});
+
+// ---------------------------------------------------------------- zelfgetekend gebied
+
+test('zoekgebied: punt in veelhoek', () => {
+  const gebied = require('../lib/gebied.js');
+  // Een vierkant rond Zeist.
+  const vierkant = [[52.05, 5.20], [52.05, 5.30], [52.12, 5.30], [52.12, 5.20]];
+  assert.equal(gebied.inVeelhoek(52.09, 5.25, vierkant), true, 'punt binnen hoort binnen te zijn');
+  assert.equal(gebied.inVeelhoek(52.09, 5.40, vierkant), false, 'punt buiten hoort buiten te zijn');
+  assert.equal(gebied.inVeelhoek(52.09, 5.25, []), true, 'zonder gebied mag alles mee');
+
+  const g = gebied.grenzen(vierkant);
+  assert.equal(g.noord, 52.12);
+  assert.equal(g.west, 5.20);
+  assert.ok(gebied.oppervlakteKm2(vierkant) > 50 && gebied.oppervlakteKm2(vierkant) < 70);
+
+  // Onbruikbare punten worden weggegooid.
+  assert.equal(gebied.schoonPunten([[52, 5], ['x', 'y'], [999, 5]]).length, 1);
+});
+
+// ---------------------------------------------------------------- PDF
+
+test('pdf: levert een geldig bestand met de juiste tekst', () => {
+  const { Pdf } = require('../lib/pdf.js');
+  const p = new Pdf({ titel: 'Proef' });
+  p.tekst(50, 60, 'WoningRadar — proef met accenten: één, twee, € 235.000', { grootte: 12 });
+  p.lijn(50, 70, 500, 70, {});
+  p.kader(50, 80, 400, 40, { vulling: [0.9, 0.9, 0.9] });
+  p.nieuwePagina();
+  p.tekst(50, 60, 'Tweede blad', {});
+  const buf = p.klaar();
+
+  assert.equal(buf.subarray(0, 8).toString(), '%PDF-1.4');
+  assert.equal(buf.subarray(-6).toString(), '%%EOF\n');
+  assert.match(buf.toString('latin1'), /\/Count 2/);
+  assert.match(buf.toString('latin1'), /startxref/);
+  assert.match(buf.toString('latin1'), /Tweede blad/);
+});
+
+test('pdf: haalt de afmetingen uit een jpeg', () => {
+  const { jpegMaat } = require('../lib/pdf.js');
+  // Kleinste geldige JPEG-kop met SOF0 van 12x7.
+  const kop = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x07, 0x00, 0x0c, 0x03]);
+  assert.deepEqual(jpegMaat(kop), { hoogte: 7, breedte: 12 });
+  assert.equal(jpegMaat(Buffer.from([1, 2, 3])), null);
+});
+
+// ---------------------------------------------------------------- web-push
+
+test('web-push: versleutelen en weer openmaken', () => {
+  const crypto = require('node:crypto');
+  const push = require('../lib/push.js');
+  const ua = crypto.createECDH('prime256v1');
+  ua.generateKeys();
+  const auth = crypto.randomBytes(16).toString('base64url');
+  const bericht = JSON.stringify({ titel: 'Test', lichaam: 'Prijsdaling', url: '/woning/1' });
+
+  const pakket = push.versleutel(bericht, ua.getPublicKey().toString('base64url'), auth);
+  assert.ok(pakket.length > bericht.length, 'versleuteld bericht hoort groter te zijn');
+  assert.equal(push.ontsleutel(pakket, ua, auth), bericht, 'bericht komt er niet heel uit');
+
+  // Met de verkeerde sleutel mag het niet lukken.
+  const ander = crypto.createECDH('prime256v1');
+  ander.generateKeys();
+  assert.throws(() => push.ontsleutel(pakket, ander, auth), 'verkeerde sleutel werd geaccepteerd');
+});
+
+test('web-push: VAPID-token is met de publieke sleutel te controleren', () => {
+  const crypto = require('node:crypto');
+  const push = require('../lib/push.js');
+  const dbPad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wr-push-')), 'proef.db');
+  const database = db.open(dbPad);
+  const ctx = { db: database, inst: () => null };
+
+  const sleutels = push.zorgVoorSleutels(ctx);
+  assert.equal(Buffer.from(sleutels.publiek, 'base64url').length, 65, 'publieke sleutel hoort 65 bytes te zijn');
+
+  const token = push.maakToken(ctx, 'https://push.example.org/abc');
+  const [kop, lichaam, handtekening] = token.split('.');
+  const pub = Buffer.from(sleutels.publiek, 'base64url');
+  const sleutel = crypto.createPublicKey({
+    key: {
+      kty: 'EC', crv: 'P-256',
+      x: pub.subarray(1, 33).toString('base64url'),
+      y: pub.subarray(33, 65).toString('base64url')
+    },
+    format: 'jwk'
+  });
+  const goed = crypto.verify('sha256', Buffer.from(`${kop}.${lichaam}`),
+    { key: sleutel, dsaEncoding: 'ieee-p1363' }, Buffer.from(handtekening, 'base64url'));
+  assert.ok(goed, 'VAPID-handtekening klopt niet');
+  assert.equal(JSON.parse(Buffer.from(lichaam, 'base64url')).aud, 'https://push.example.org');
+  database.close();
+});
+
+// ---------------------------------------------------------------- gebruikers
+
+test('gebruikers: aanmaken, inloggen en rollen', () => {
+  const gebruikers = require('../lib/gebruikers.js');
+  const dbPad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wr-geb-')), 'proef.db');
+  const database = db.open(dbPad);
+
+  assert.equal(gebruikers.heeftGebruikers(database), false);
+  gebruikers.voegToe(database, { naam: 'Tom', wachtwoord: 'eenlangwachtwoord', rol: 'beheerder' });
+  gebruikers.voegToe(database, { naam: 'Sanne', wachtwoord: 'ooklanggenoeg', rol: 'kijker' });
+  assert.equal(gebruikers.heeftGebruikers(database), true);
+
+  assert.deepEqual(gebruikers.inloggen(database, 'tom', 'eenlangwachtwoord'),
+    { id: 1, naam: 'Tom', rol: 'beheerder' }, 'inloggen is hoofdletterongevoelig');
+  assert.equal(gebruikers.inloggen(database, 'Tom', 'fout'), null);
+  assert.equal(gebruikers.inloggen(database, 'Onbekend', 'eenlangwachtwoord'), null);
+
+  assert.throws(() => gebruikers.voegToe(database, { naam: 'tom', wachtwoord: 'eenlangwachtwoord' }),
+    /bestaat al/, 'dubbele naam werd toegestaan');
+  assert.throws(() => gebruikers.voegToe(database, { naam: 'Kort', wachtwoord: 'kort' }),
+    /minimaal 8/, 'zwak wachtwoord werd toegestaan');
+
+  // De laatste beheerder mag niet weg.
+  assert.throws(() => gebruikers.verwijder(database, 1), /beheerder/, 'laatste beheerder kon weg');
+  gebruikers.wijzig(database, 2, { rol: 'beheerder' });
+  gebruikers.verwijder(database, 1);
+  assert.equal(gebruikers.lijst(database).length, 1);
+  database.close();
+});
+
+test('een kijker mag geen instellingen veranderen, een beheerder wel', async () => {
+  const o = await start();
+  try {
+    await o.zet(proefWoning(1));
+    // Eerst een account aanmaken via het beheerderswachtwoord.
+    const koek = await o.alsBeheerder();
+    let r = await o.post('/api/gebruikers', { naam: 'Kijker', wachtwoord: 'eenlangwachtwoord', rol: 'kijker' }, koek);
+    assert.equal(r.code, 200, 'account aanmaken lukte niet');
+
+    // Zonder sessie niets mogen veranderen.
+    r = await o.post('/api/instellingen', { interval_uur: '1' });
+    assert.equal(r.code, 403);
+
+    // Als kijker inloggen: lezen mag, instellingen niet.
+    r = await o.post('/api/beheer/inloggen', { naam: 'Kijker', wachtwoord: 'eenlangwachtwoord' });
+    assert.equal(r.code, 200);
+    const kijkerKoek = (r.koppen.getSetCookie ? r.koppen.getSetCookie()[0] : r.koppen.get('set-cookie')).split(';')[0];
+    r = await o.post('/api/instellingen', { interval_uur: '1' }, kijkerKoek);
+    assert.equal(r.code, 403, 'kijker mocht instellingen aanpassen');
+    r = await o.haal('/api/woningen?limiet=1', { headers: { cookie: kijkerKoek } });
+    assert.equal(r.code, 200, 'kijker mocht niet zoeken');
+
+    // Favorieten bijhouden mag een kijker wel.
+    r = await o.post('/api/favoriet', { id: 1, aan: true }, kijkerKoek);
+    assert.equal(r.code, 200, 'kijker mocht geen favoriet bewaren');
+
+    // Als beheerder (via het account) mag het wel.
+    r = await o.post('/api/beheer/inloggen', { naam: 'Kijker', wachtwoord: 'eenlangwachtwoord' });
+    const kijkerId = r.lichaam.wie.id;
+    r = await o.post('/api/gebruikers/wijzig', { id: kijkerId, rol: 'beheerder' }, koek);
+    assert.equal(r.code, 200, 'rol wijzigen lukte niet');
+    r = await o.post('/api/beheer/inloggen', { naam: 'Kijker', wachtwoord: 'eenlangwachtwoord' });
+    const nuBeheerder = (r.koppen.getSetCookie ? r.koppen.getSetCookie()[0] : r.koppen.get('set-cookie')).split(';')[0];
+    r = await o.post('/api/instellingen', { interval_uur: '1' }, nuBeheerder);
+    assert.equal(r.code, 200, 'beheerder mocht instellingen niet aanpassen');
+  } finally {
+    await o.sluit();
+  }
+});
+
+// ---------------------------------------------------------------- nieuwe routes
+
+test('vergelijk, warmtebeeld en meldingen werken', async () => {
+  const o = await start();
+  try {
+    await o.zet(proefWoning(1, { prijs: 200000, m2: 80 }));
+    await o.zet(proefWoning(2, { prijs: 260000, m2: 120, rijtijd: 900 }));
+    await o.zet(proefWoning(3, { prijs: 300000, m2: 60 }));
+
+    let r = await o.haal('/api/vergelijk?ids=1,2');
+    assert.equal(r.code, 200);
+    assert.equal(r.lichaam.woningen.length, 2);
+    // Goedkoopste prijs is 200.000, grootste oppervlak 120.
+    assert.equal(r.lichaam.beste.prijs, 200000);
+    assert.equal(r.lichaam.beste.m2, 120);
+    assert.ok(r.lichaam.woningen[0].maandlasten > 0, 'maandlasten ontbreken');
+
+    r = await o.haal('/api/warmtebeeld');
+    assert.equal(r.code, 200);
+    assert.ok(r.lichaam.punten.length >= 1, 'geen warmtecellen');
+    assert.ok(r.lichaam.hoogste >= 1);
+
+    r = await o.haal('/api/meldingen');
+    assert.equal(r.code, 200);
+    assert.equal(r.lichaam.ongelezen, 0);
+  } finally {
+    await o.sluit();
+  }
+});
+
+test('een prijsdaling komt in de meldingenlijst', async () => {
+  const o = await start();
+  try {
+    await o.zet(proefWoning(7, { prijs: 300000 }));
+    const meldingen = require('../lib/meldingen.js');
+    const id = await meldingen.prijsWijziging(o.ctx, {
+      woning: { id: 7, straat: 'Voorbeeldstraat', huisnr: '7', plaats: 'Zeist', url: 'https://voorbeeld.invalid/7' },
+      oud: 300000, nieuw: 275000
+    });
+    assert.ok(id > 0, 'geen melding vastgelegd');
+    const lijst = meldingen.lijst(o.ctx.db, {});
+    assert.equal(lijst.ongelezen, 1);
+    assert.equal(lijst.rijen[0].soort, 'prijsdaling');
+    assert.match(lijst.rijen[0].tekst, /300\.000/);
+    meldingen.markeerGelezen(o.ctx.db, null);
+    assert.equal(meldingen.lijst(o.ctx.db, {}).ongelezen, 0);
+  } finally {
+    await o.sluit();
+  }
+});
+
+test('een zelfgetekend gebied filtert de lijst', async () => {
+  const o = await start();
+  try {
+    await o.zet(proefWoning(1, { lat: 52.09, lon: 5.23 }));      // Zeist
+    await o.zet(proefWoning(2, { lat: 52.36, lon: 4.90 }));      // Amsterdam
+    const koek = await o.alsBeheerder();
+
+    // Vierkant dat alleen Zeist omsluit.
+    let r = await o.post('/api/gebieden', {
+      naam: 'Alleen Zeist',
+      punten: [[52.00, 5.15], [52.00, 5.35], [52.20, 5.35], [52.20, 5.15]]
+    }, koek);
+    assert.equal(r.code, 200);
+    const gebiedId = r.lichaam.id;
+
+    r = await o.haal('/api/woningen?gebied_id=' + gebiedId);
+    assert.equal(r.lichaam.totaal, 1, 'het gebied filtert niet');
+    assert.equal(r.lichaam.rijen[0].id, 1);
+
+    r = await o.haal('/api/kaart?gebied_id=' + gebiedId);
+    assert.equal(r.lichaam.punten.length, 1, 'de kaart houdt zich niet aan het gebied');
+
+    r = await o.post('/api/gebieden/weg', { id: gebiedId }, koek);
+    assert.equal(r.code, 200);
+    r = await o.haal('/api/gebieden');
+    assert.equal(r.lichaam.gebieden.length, 0);
+  } finally {
+    await o.sluit();
+  }
+});
+
+test('bod en traject per woning vastleggen', async () => {
+  const o = await start();
+  try {
+    await o.zet(proefWoning(5));
+    const koek = await o.alsBeheerder();
+
+    let r = await o.post('/api/biedingen/5', { soort: 'bod', bedrag: 240000, tekst: 'Bod uitgebracht' }, koek);
+    assert.equal(r.code, 200);
+    assert.equal(r.lichaam.biedingen.length, 1);
+    assert.equal(r.lichaam.biedingen[0].bedrag, 240000);
+
+    r = await o.post('/api/biedingen/5', { soort: 'tegenbod', bedrag: 247500 }, koek);
+    assert.equal(r.lichaam.biedingen.length, 2);
+
+    r = await o.haal('/api/woning/5');
+    assert.equal(r.lichaam.woning.biedingen.length, 2, 'biedingen zitten niet aan de woning');
+
+    r = await o.post('/api/biedingen/weg', { id: r.lichaam.woning.biedingen[0].id }, koek);
+    assert.equal(r.code, 200);
+    r = await o.haal('/api/biedingen/5');
+    assert.equal(r.lichaam.biedingen.length, 1);
+  } finally {
+    await o.sluit();
+  }
+});
+
+test('het PDF-rapport van een selectie komt eruit als PDF', async () => {
+  const o = await start();
+  try {
+    await o.zet(proefWoning(1));
+    await o.zet(proefWoning(2));
+    const r = await o.haal('/api/rapport.pdf?ids=1,2');
+    assert.equal(r.code, 200);
+    assert.match(String(r.koppen.get('content-type')), /application\/pdf/);
+    assert.equal(r.tekst.slice(0, 8), '%PDF-1.4');
+    assert.ok(r.tekst.length > 2000, 'rapport is verdacht klein');
+    assert.match(r.tekst.slice(-20), /%%EOF/);
+  } finally {
+    await o.sluit();
+  }
+});
+
+test('foto\'s bewaren: een bestaand beeld komt in de eigen map', async () => {
+  const fotos = require('../lib/fotos.js');
+  const proefMap = fs.mkdtempSync(path.join(os.tmpdir(), 'wr-fotos-'));
+  process.env.FOTO_MAP = proefMap;
+  delete require.cache[require.resolve('../lib/fotos.js')];
+  const vers = require('../lib/fotos.js');
+
+  assert.equal(vers.heeft(42), false, 'er zou nog geen foto moeten staan');
+  // Een te klein bestand (foutpagina) mag niet als foto tellen.
+  fs.writeFileSync(path.join(proefMap, '42.jpg'), Buffer.alloc(10));
+  assert.equal(vers.heeft(42), false, 'te klein bestand werd goedgekeurd');
+  // Een nep-jpeg van voldoende grootte wel.
+  fs.writeFileSync(path.join(proefMap, '42.jpg'), Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(2000)]));
+  assert.equal(vers.heeft(42), true);
+  assert.ok(vers.lees(42).length > 1000);
+  vers.verwijder(42);
+  assert.equal(vers.heeft(42), false);
+  fs.rmSync(proefMap, { recursive: true, force: true });
+});
+
+test('gerichte verversing slaat lege postcodegebieden over', () => {
+  const radar = require('../lib/radar.js');
+  const dbPad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wr-plan-')), 'proef.db');
+  const database = db.open(dbPad);
+  const tabel = {};
+  for (let i = 0; i < 30; i++) {
+    tabel[String(1200 + i)] = { min: 10 + i, lat: 52.0 + i * 0.01, lon: 5.0 };
+  }
+  const instellingen = { gerichte_verversing: '1', lege_beurt: '3', harvest_radius: '90', harvest_richting: 'alles' };
+  const ctx = { db: database, tabel, inst: (s) => (s in instellingen ? instellingen[s] : null) };
+
+  let plan = radar.planVoorRonde(ctx);
+  assert.equal(plan.postcodes.length, 30, 'de eerste keer moeten alle gebieden mee');
+  assert.equal(plan.overgeslagen, 0);
+
+  // Tien gebieden blijven leeg; de rest levert aanbod.
+  for (let i = 0; i < 30; i++) {
+    database.prepare(
+      'INSERT INTO pc4_ronde (pc4, laatst, gevonden, nieuw, wijziging, leeg, mislukt) VALUES (?,?,?,?,?,?,0)'
+    ).run(String(1200 + i), new Date().toISOString(), i < 10 ? 0 : 5, 0, 0, i < 10 ? 3 : 0);
+  }
+  plan = radar.planVoorRonde(ctx);
+  assert.equal(plan.postcodes.length, 20, 'lege gebieden horen overgeslagen te worden');
+  assert.equal(plan.overgeslagen, 10);
+
+  // Bij de derde ronde komen ze weer langs.
+  database.prepare("INSERT INTO instellingen (sleutel, waarde) VALUES ('ronde_teller', '3') " +
+    'ON CONFLICT(sleutel) DO UPDATE SET waarde = 3').run();
+  ctx.inst = (s) => (s === 'ronde_teller' ? '3' : instellingen[s] ?? null);
+  plan = radar.planVoorRonde(ctx);
+  assert.equal(plan.postcodes.length, 30, 'lege gebieden komen niet aan hun beurt');
+  database.close();
+});

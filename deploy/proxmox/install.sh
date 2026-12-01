@@ -52,8 +52,10 @@ mkdir -p "$KIT"
 tar xzf "$TARBALL" -C "$KIT" --strip-components=1 || die "Kon de kit niet uitpakken."
 
 ONTBREEKT=0
-for f in server.js lib/db.js lib/bron.js lib/radar.js public/index.html data/postcodes.json \
-         deploy/proxmox/provision-woningradar.sh "$MARKEREN"; do
+for f in server.js lib/db.js lib/bron.js lib/radar.js lib/filters.js lib/park.js lib/lasten.js \
+         lib/gebied.js lib/fotos.js lib/meldingen.js lib/buurt.js lib/push.js lib/pdf.js \
+         lib/gebruikers.js lib/bronnen/marktplaats.js public/index.html public/sw.js \
+         data/postcodes.json deploy/proxmox/provision-woningradar.sh "$MARKEREN"; do
   if [ ! -f "$KIT/$f" ]; then
     warn "De kit is onvolledig: $f ontbreekt."
     ONTBREEKT=1

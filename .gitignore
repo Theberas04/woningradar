@@ -4,6 +4,9 @@ data/*.db-shm
 data/*.db-wal
 backup/
 
+# De bewaarde foto's van het aanbod zijn te groot voor de repo; de app haalt ze zelf op.
+data/fotos/
+
 # Node
 node_modules/
 npm-debug.log*

@@ -38,3 +38,33 @@ self.addEventListener('fetch', (e) => {
     }))
   );
 });
+
+// ---- meldingen op de telefoon (web-push) ----
+self.addEventListener('push', (e) => {
+  let gegevens = { titel: 'WoningRadar', lichaam: 'Er is iets nieuws in je zoekgebied.', url: '/' };
+  try {
+    if (e.data) gegevens = Object.assign(gegevens, e.data.json());
+  } catch (_) {
+    if (e.data) gegevens.lichaam = e.data.text();
+  }
+  e.waitUntil(self.registration.showNotification(gegevens.titel, {
+    body: gegevens.lichaam,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: gegevens.tag || 'woningradar',
+    data: { url: gegevens.url || '/' }
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const doel = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((vensters) => {
+      for (const v of vensters) {
+        if (v.url.indexOf(self.location.origin) === 0 && 'focus' in v) return v.focus();
+      }
+      return clients.openWindow(doel);
+    })
+  );
+});

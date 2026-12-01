@@ -30,17 +30,53 @@ Dit is het overzicht. Bovenaan staat je zoekopdracht, daaronder de resultaten.
   (€ 50.000 tot € 300.000, 45 minuten, zuidkant, zonder parken en niet-woonbaar aanbod).
 
 Elke woning staat als kaart met foto, prijs, woonoppervlak, prijs per m², rijtijd, kamers,
-bouwjaar en energielabel. Linksonder op de kaart staan twee knoppen: **Bekijk op de website** opent
-de pagina van de woning bij de makelaar, **Details** opent het venster met alles wat de app weet.
+bouwjaar en energielabel. Daaronder staan de **bruto maandlasten** en hoeveel de prijs per m²
+afwijkt van het gemiddelde van die plaats — groen is voordelig, rood is aan de dure kant.
 
-Het sterretje rechtsboven op de kaart zet de woning in je favorieten.
+Linksonder op de kaart staan **Bekijk op de website** (de pagina bij de makelaar) en **Details**
+(alles wat de app van de woning weet). Rechtsonder zit een vakje **vergelijk**: vink dat aan bij
+twee tot vier woningen en er verschijnt onderaan een balk waarmee je ze naast elkaar zet. De app
+licht dan per regel de gunstigste waarde uit.
+
+Het sterretje rechtsboven op de kaart zet de woning in je favorieten. Bij een woning die in prijs
+is gedaald staat dat als groen label op de foto.
+
+### Meldingen
+
+Rechtsboven in de kop zit een bel. Daar staan alle prijsdalingen en nieuwe woningen die de app
+heeft opgemerkt, met de datum erbij. Zodra er iets nieuws is, kleurt de bel groen.
+
+Onder **Beheer → Melden bij prijsdaling** zet je in of je een bericht wilt zodra een woning
+zakt, en vanaf welk bedrag. Dat bericht gaat naar Slack, naar je mail en — als je dat aanzet —
+rechtstreeks naar je telefoon.
+
+### Wat er in de buurt is
+
+In het detailvenster zit een knop **Buurtgegevens ophalen**. De app zoekt dan bij OpenStreetMap
+op wat er binnen twee kilometer is: supermarkten, scholen, kinderopvang, huisarts, apotheek,
+treinstation, bushaltes, speeltuinen, horeca, parken, water en de dichtstbijzijnde snelwegoprit,
+met de afstand. Dat wordt per postcodegebied bewaard, dus de tweede keer is het direct klaar.
+
+### Bod en traject
+
+In hetzelfde venster houd je per woning bij wat er speelt: een bod dat je hebt uitgebracht, een
+tegenbod dat je kreeg, een reactie van de makelaar, of een bezichtiging. Je kunt er een bedrag en
+een datum bij zetten. Alles komt in een tijdlijn te staan, met daarboven hoe vaak de vraagprijs
+sinds het begin is aangepast.
 
 ### Kaart
 
 Alle woningen die binnen je filters passen, als stippen op de kaart. Groen is een gewone woning,
-oranje is een vakantiepark. De blauwe punt is het Mediapark. De stippellijn is 45 minuten rijden in
-alle richtingen; het vlak eromheen laat zien welk deel je met de filters hebt overgehouden. Klik op
-een stip voor de prijs en een link naar de details.
+oranje is aanbod dat geen woning is (park, garage, kavel). De blauwe punt is het Mediapark. De
+stippellijn is 45 minuten rijden in alle richtingen; het vlak eromheen laat zien welk deel je met
+de filters hebt overgehouden. Klik op een stip voor de prijs en een link naar de details.
+
+**Warmtebeeld** kleurt de kaart naar waar het meeste aanbod staat: lichter blauw is weinig, diep
+blauw is veel. Handig om te zien welke plaatsen het meeste keus bieden voor je geld.
+
+**Zelf een gebied tekenen** laat je met een paar klikken een veelhoek op de kaart zetten. Daarna
+vraagt de app om een naam, en zoekt hij alleen nog binnen dat gebied — ook als dat buiten de
+rijtijdcirkel valt. Je vindt je gebieden terug in het filterpaneel onder **Zelfgetekend gebied**.
 
 ### Favorieten
 
@@ -62,6 +98,13 @@ Wat je hier instelt:
   en op verdwenen foto's (max. fotocontroles).
 - **Meldingen** — een Slack-webhook en/of e-mailinstellingen. Meldingen gaan alleen over
   zoekopdrachten die je met "mij melden bij nieuwe woningen" hebt bewaard.
+- **Melden bij prijsdaling** — of je een bericht wilt als een woning zakt, en vanaf welk bedrag.
+- **Maandlasten** — de rente, looptijd en eigen inleg waarmee de app bij elke woning het bruto
+  maandbedrag uitrekent. Filteren op een maximaal maandbedrag doe je bij de filters.
+- **Foto's en bronnen** — hoeveel foto's de app per ronde zelf bewaart, of lege postcodegebieden
+  overgeslagen mogen worden, of Marktplaats als tweede bron meedoet, en knoppen om foto's op te
+  halen of oude beelden op te ruimen.
+- **Gebruikers** — accounts met een eigen rol (zie onderaan).
 - **Back-up** — elke dag automatisch een bestand met je favorieten, notities en bewaarde
   zoekopdrachten. De woningen zelf zitten er niet in; die komen zo weer van de bron terug.
 - **Nu verversen** — meteen een ronde starten in plaats van te wachten. Daaronder zie je de laatste
@@ -93,8 +136,9 @@ laat het weg. Wil je het toch zien, zet dan **ook parken en niet-woonbaar aanbod
 filterpaneel.
 
 Ook foto's verdwijnen: van ongeveer een vijfde van de woningen heeft de bron het beeld inmiddels van
-de server gehaald. De app controleert bij elke woning of de foto er nog is. Met **alleen woningen
-met een werkende foto** zie je alleen kaarten met een echt beeld.
+de server gehaald. De app controleert bij elke woning of de foto er nog is, en haalt de beelden die
+er nog wél zijn één keer zelf op zodat ze niet meer kunnen verdwijnen. Met **alleen woningen met een
+werkende foto** zie je alleen kaarten met een echt beeld.
 
 Verder zit er standaard een ondergrens van € 50.000 in het prijsfilter: daaronder zit in dit gebied
 geen enkel huis. De grens is aan te passen onder **Meer filters**.
@@ -107,3 +151,15 @@ je ze terug.
 
 Met **Download als spreadsheet (CSV)** krijg je alles wat nu in beeld staat als bestand dat je in
 Excel of Google Sheets kunt openen — met de bronlink erbij, zodat je ze allemaal kunt terugvinden.
+
+Met **PDF-rapport van deze selectie** maakt de app een net rapport: per woning een foto, het
+adres, de prijs, het aantal m², de prijs per m², de rijtijd en de maandlasten, met achteraan alle
+links naar de bron. Heb je net woningen aangevinkt om te vergelijken, dan gaat het rapport over die
+woningen; anders over je huidige selectie.
+
+## Met meer mensen zoeken
+
+Standaard werkt de app met één beheerderswachtwoord. Onder **Beheer → Gebruikers** kun je
+accounts toevoegen: een **beheerder** mag alles, een **kijker** mag zoeken, de kaart gebruiken en
+favorieten en biedingen bijhouden, maar niet aan de instellingen komen. Zodra er één account is,
+logt iedereen met een eigen naam en wachtwoord in.

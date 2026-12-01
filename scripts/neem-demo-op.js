@@ -194,7 +194,7 @@ async function poortZoeken() {
     await wacht(2600);
   }
 
-  if (await tik('.woning .voet a:last-child', 'details openen')) {
+  if (await tik('.woning .voet a:nth-of-type(2)', 'details openen')) {
     await wacht(2600);
     await tik('#modal-sluit', 'detail sluiten');
     await wacht(1200);
